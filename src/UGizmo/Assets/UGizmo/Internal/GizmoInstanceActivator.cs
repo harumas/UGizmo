@@ -50,6 +50,7 @@ namespace UGizmo.Internal
             new WireLineAsset().Create(this);
             new WireSemicircleAsset().Create(this);
             new WireSphereAsset().Create(this);
+            new GizmoTextAsset().Create(this);
 
             //IGizmoDrawer
             new Arrow().Register(this);
@@ -70,6 +71,7 @@ namespace UGizmo.Internal
             //IGizmoJobScheduler
             JobSchedulers.Add(new ConeGizmo());
             JobSchedulers.Add(new PrimitiveGizmo());
+            JobSchedulers.Add(new TextGizmo());
             JobSchedulers.Add(new WireLineGizmo());
         }
 

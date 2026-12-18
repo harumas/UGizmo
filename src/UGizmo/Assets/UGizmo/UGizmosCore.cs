@@ -19,6 +19,61 @@ namespace UGizmo
             Gizmo<Plane, PrimitiveData>.AddData(data, duration);
         }
 
+        private static void DrawTextCore(float3 position, quaternion rotation, float size, string text, Color color, float duration)
+        {
+            if (string.IsNullOrEmpty(text) || size <= 0f)
+            {
+                return;
+            }
+
+            float3 right = math.mul(rotation, new float3(1f, 0f, 0f));
+            float3 up = math.mul(rotation, new float3(0f, 1f, 0f));
+            float3 lineOrigin = position;
+            float3 pen = position;
+            float lineHeight = TextGlyphTable.LineHeight * size;
+
+            for (int i = 0; i < text.Length; i++)
+            {
+                char character = text[i];
+                if (character == '\n')
+                {
+                    lineOrigin -= up * lineHeight;
+                    pen = lineOrigin;
+                    continue;
+                }
+
+                if (character == '\r' || character > 127)
+                {
+                    continue;
+                }
+
+                GlyphInfo glyph = TextGlyphTable.Glyphs[character];
+                if (!glyph.Present)
+                {
+                    continue;
+                }
+
+                if (glyph.Visible)
+                {
+                    float left = glyph.PlaneLeft * size;
+                    float rightEdge = glyph.PlaneRight * size;
+                    float bottom = glyph.PlaneBottom * size;
+                    float top = glyph.PlaneTop * size;
+                    float3 center = pen + right * ((left + rightEdge) * 0.5f) + up * ((bottom + top) * 0.5f);
+                    var data = new TextGlyphData(
+                        center,
+                        right * (rightEdge - left),
+                        up * (top - bottom),
+                        TextGlyphData.PackUv(glyph.UvMinX, glyph.UvMinY),
+                        TextGlyphData.PackUv(glyph.UvMaxX, glyph.UvMaxY),
+                        color);
+                    Gizmo<Text, TextGlyphData>.AddData(data, duration);
+                }
+
+                pen += right * (glyph.Advance * size);
+            }
+        }
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void DrawWirePlaneCore(float3 position, quaternion rotation, float2 size, Color color, float duration)
         {

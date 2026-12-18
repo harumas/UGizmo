@@ -367,6 +367,22 @@ namespace UGizmo
         }
 
         /// <summary>
+        /// Draw text on the local XY plane. <paramref name="size"/> is the em height in world units.
+        /// Supports printable ASCII. A line feed starts a new line.
+        /// </summary>
+        /// <param name="text"></param>
+        /// <param name="position"></param>
+        /// <param name="rotation"></param>
+        /// <param name="size"></param>
+        /// <param name="color"></param>
+        /// <param name="duration"></param>
+        [Conditional("UNITY_EDITOR"), Conditional("DEVELOPMENT_BUILD"), Conditional("UGIZMO")]
+        public static void DrawText(string text, Vector3 position, Quaternion rotation, float size, Color color, float duration = 0f)
+        {
+            DrawTextCore(position, rotation, size, text, color, duration);
+        }
+
+        /// <summary>
         /// Draw a wireframe plane.
         /// </summary>
         /// <param name="position"></param>
