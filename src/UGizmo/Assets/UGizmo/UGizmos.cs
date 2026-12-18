@@ -9,10 +9,6 @@ using GizmoUtility = UGizmo.Internal.Utility.GizmoUtility;
 using AssetUtility = UGizmo.Internal.Utility.AssetUtility;
 using Conditional = System.Diagnostics.ConditionalAttribute;
 
-#if UNITY_EDITOR
-using UnityEditor;
-#endif
-
 namespace UGizmo
 {
     [BurstCompile]
@@ -364,6 +360,23 @@ namespace UGizmo
         public static void DrawPlane(Vector3 position, Quaternion rotation, Vector2 size, Color color, float duration = 0f)
         {
             DrawPlaneCore(position, rotation, size, color, duration);
+        }
+
+        /// <summary>
+        /// Draw text on the local XY plane. <paramref name="size"/> is the em height in world units.
+        /// Supports printable ASCII. A line feed starts a new line.
+        /// Any other character is drawn as U+25A1, the box TextMesh Pro uses for a missing glyph.
+        /// </summary>
+        /// <param name="text"></param>
+        /// <param name="position"></param>
+        /// <param name="rotation"></param>
+        /// <param name="size"></param>
+        /// <param name="color"></param>
+        /// <param name="duration"></param>
+        [Conditional("UNITY_EDITOR"), Conditional("DEVELOPMENT_BUILD"), Conditional("UGIZMO")]
+        public static void DrawText(string text, Vector3 position, Quaternion rotation, float size, Color color, float duration = 0f)
+        {
+            DrawTextCore(position, rotation, size, text, color, duration);
         }
 
         /// <summary>
@@ -904,18 +917,11 @@ namespace UGizmo
             DrawWireArrow2dCore(center, from, camNormal, color, headLength, headWidth, duration);
             DrawWireArrow2dCore(center, to, camNormal, color, headLength, headWidth, duration);
 
-#if UNITY_EDITOR
             if (enabled)
             {
-                float3 textNormal = math.normalizesafe(math.cross(camNormal, diff), new float3(0f, 0f, 1f));
-
-                GUIStyle skinLabel = GUI.skin.label;
-                TextAnchor original = skinLabel.alignment;
-                skinLabel.alignment = TextAnchor.MiddleCenter;
-                Handles.Label(center + textNormal * 0.2f, math.length(diff).ToString("0.00"), skinLabel);
-                skinLabel.alignment = original;
+                float3 textNormal = math.normalizesafe(math.cross(camNormal, diff), new float3(0f, 1f, 0f));
+                DrawCameraFacingText(camera, center + textNormal * 0.2f, math.length(diff).ToString("0.00"), color, duration);
             }
-#endif
         }
 
         /// <summary>

@@ -118,12 +118,18 @@ namespace UGizmo.Internal
             if (Count == 0) return;
 
 #if UNITY_2022_2_OR_NEWER
+            // Unlock even when the copy throws. Leaving the buffer locked makes every later
+            // LockBufferForWrite fail with "Multiple uploads in flight" and '!info.buffer'.
             NativeArray<DrawData> gpuBuffer = graphicsBuffer.LockBufferForWrite<DrawData>(0, Count);
-            DrawData* gpuPtr = (DrawData*)gpuBuffer.GetUnsafePtr();
-
-            jobDataBuffer.SetRenderData(handleBuffer, gpuPtr, Count);
-
-            graphicsBuffer.UnlockBufferAfterWrite<DrawData>(Count);
+            try
+            {
+                DrawData* gpuPtr = (DrawData*)gpuBuffer.GetUnsafePtr();
+                jobDataBuffer.SetRenderData(handleBuffer, gpuPtr, Count);
+            }
+            finally
+            {
+                graphicsBuffer.UnlockBufferAfterWrite<DrawData>(Count);
+            }
 #else
             DrawData* gpuPtr = (DrawData*)stagingBuffer.GetUnsafePtr();
 

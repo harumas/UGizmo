@@ -1,6 +1,5 @@
 using System;
-using System.Collections.Generic;
-using System.Reflection;
+using UGizmo.Internal.Extension;
 using UGizmo.Internal.Extension.Gizmo;
 using UGizmo.Internal.Utility;
 using UnityEngine;
@@ -28,69 +27,52 @@ namespace UGizmo.Internal
             AssetUtility.ApplyDepthTest(UGizmos.depthTest);
         }
 
+        /// <summary>
+        /// Creates every built-in gizmo drawer, preparing scheduler, and job scheduler, and registers them.
+        /// </summary>
         private void RegisterElements()
         {
-            foreach (Assembly assembly in GetCandidateAssemblies())
-            {
-                foreach (Type type in assembly.GetTypes())
-                {
-                    // Only concrete types can be instantiated. Interfaces must be excluded here
-                    // because IsAssignableFrom below also matches the interface type itself.
-                    if (type.IsAbstract || type.IsInterface)
-                    {
-                        continue;
-                    }
+            //IGizmoCreator
+            new CircleAsset().Create(this);
+            new ConeAsset().Create(this);
+            new CubeAsset().Create(this);
+            new CylinderAsset().Create(this);
+            new HemisphereAsset().Create(this);
+            new PlaneAsset().Create(this);
+            new PointAsset().Create(this);
+            new SemicircleAsset().Create(this);
+            new SphereAsset().Create(this);
+            new TriangleAsset().Create(this);
+            new TubeAsset().Create(this);
+            new WireCircleAsset().Create(this);
+            new WireCubeAsset().Create(this);
+            new WireHemisphereAsset().Create(this);
+            new WireLineAsset().Create(this);
+            new WireSemicircleAsset().Create(this);
+            new WireSphereAsset().Create(this);
+            new GizmoTextAsset().Create(this);
 
-                    // IsAssignableFrom avoids the array GetInterfaces() allocates for every type.
-                    if (typeof(IGizmoCreator).IsAssignableFrom(type))
-                    {
-                        var gizmoElement = (IGizmoCreator)Activator.CreateInstance(type);
-                        gizmoElement.Create(this);
-                    }
-                    else if (typeof(IPreparingJobScheduler).IsAssignableFrom(type))
-                    {
-                        var preparingJobScheduler = (IPreparingJobScheduler)Activator.CreateInstance(type);
-                        preparingJobScheduler.Register(this);
-                    }
-                    else if (typeof(IGizmoJobScheduler).IsAssignableFrom(type))
-                    {
-                        var jobScheduler = (IGizmoJobScheduler)Activator.CreateInstance(type);
-                        JobSchedulers.Add(jobScheduler);
-                    }
-                }
-            }
-        }
+            //IGizmoDrawer
+            new Arrow().Register(this);
+            new Arrow2d().Register(this);
+            new Capsule().Register(this);
+            new Capsule2d().Register(this);
+            new Frustum().Register(this);
+            new Sector2d().Register(this);
+            new WireArrow2d().Register(this);
+            new WireCapsule().Register(this);
+            new WireCapsule2d().Register(this);
+            new WireCone().Register(this);
+            new WireCylinder().Register(this);
+            new WirePlane().Register(this);
+            new WireSector2d().Register(this);
+            new WireTriangle().Register(this);
 
-        /// <summary>
-        /// Scanning every loaded assembly is wasted work: implementing any of the three interfaces
-        /// requires a compile-time reference to this assembly, so anything that does not reference
-        /// UGizmo cannot contribute a type. In a real project this skips almost every assembly.
-        /// </summary>
-        private static IEnumerable<Assembly> GetCandidateAssemblies()
-        {
-            Assembly ugizmoAssembly = typeof(IGizmoCreator).Assembly;
-
-            yield return ugizmoAssembly;
-
-            string ugizmoName = ugizmoAssembly.GetName().Name;
-
-            foreach (Assembly assembly in AppDomain.CurrentDomain.GetAssemblies())
-            {
-                if (assembly == ugizmoAssembly)
-                {
-                    continue;
-                }
-
-                foreach (AssemblyName referenced in assembly.GetReferencedAssemblies())
-                {
-                    if (referenced.Name == ugizmoName)
-                    {
-                        yield return assembly;
-
-                        break;
-                    }
-                }
-            }
+            //IGizmoJobScheduler
+            JobSchedulers.Add(new ConeGizmo());
+            JobSchedulers.Add(new PrimitiveGizmo());
+            JobSchedulers.Add(new TextGizmo());
+            JobSchedulers.Add(new WireLineGizmo());
         }
 
         internal void RegisterDrawer<TDrawer, TJobData>(GizmoAsset<TDrawer, TJobData> asset)
