@@ -15,6 +15,11 @@ namespace UGizmo.Internal
         void Draw(CommandBuffer commandBuffer);
         void DrawWithCamera(Camera camera);
         void UploadGpuData();
+
+        /// <summary>
+        /// Drops instances queued for this frame without uploading them.
+        /// </summary>
+        void ClearDrawBuffer();
     }
 
     [BurstCompile]
@@ -113,6 +118,12 @@ namespace UGizmo.Internal
             }
 
             drawBuffer.UploadGpuData();
+        }
+
+        public void ClearDrawBuffer()
+        {
+            bufferCount = 0;
+            drawBuffer.Clear();
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
