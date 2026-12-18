@@ -18,7 +18,7 @@ namespace UGizmo.Editor
             EditorApplication.delayCall += CreateMaterialIfMissing;
         }
         private const string ToolPath = @"E:\Downloads\msdf-atlas-gen-1.4-win64\msdf-atlas-gen\msdf-atlas-gen.exe";
-        private const string FontPath = @"E:\Downloads\msdf-atlas-gen-1.4-win64\msdf-atlas-gen\SourceHanSansSC-Bold.otf";
+        private const string FontPath = @"E:\Downloads\msdf-atlas-gen-1.4-win64\msdf-atlas-gen\SourceHanSansSC-Medium.otf";
         private const string MaterialPath = "Assets/UGizmo/Resources/UGizmo/Materials/CommonText.mat";
         private const string GlyphTablePath = "Assets/UGizmo/Internal/Extension/TextGlyphTable.cs";
         private const string PendingKey = "UGizmo.TextAtlas.PendingMaterial";
