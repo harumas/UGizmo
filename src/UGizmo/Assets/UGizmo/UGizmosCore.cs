@@ -42,12 +42,12 @@ namespace UGizmo
                     continue;
                 }
 
-                if (character == '\r' || character > 127)
+                if (character == '\r')
                 {
                     continue;
                 }
 
-                GlyphInfo glyph = TextGlyphTable.Glyphs[character];
+                GlyphInfo glyph = TextGlyphTable.GetGlyph(character);
                 if (!glyph.Present)
                 {
                     continue;
@@ -72,6 +72,77 @@ namespace UGizmo
 
                 pen += right * (glyph.Advance * size);
             }
+        }
+
+        private static void DrawCameraFacingText(Camera camera, float3 anchor, string text, Color color, float duration)
+        {
+            float textSize = FacingTextSize(camera, anchor);
+            if (textSize <= 0f)
+            {
+                return;
+            }
+
+            quaternion rotation = quaternion.LookRotationSafe(camera.transform.forward, camera.transform.up);
+            float width = 0f;
+            float bottom = 0f;
+            float top = 0f;
+            bool anyVisible = false;
+            for (int i = 0; i < text.Length; i++)
+            {
+                char character = text[i];
+                if (character == '\n' || character == '\r')
+                {
+                    continue;
+                }
+
+                GlyphInfo glyph = TextGlyphTable.GetGlyph(character);
+                if (!glyph.Present)
+                {
+                    continue;
+                }
+
+                width += glyph.Advance;
+                if (!glyph.Visible)
+                {
+                    continue;
+                }
+
+                if (!anyVisible || glyph.PlaneBottom < bottom)
+                {
+                    bottom = glyph.PlaneBottom;
+                }
+
+                if (!anyVisible || glyph.PlaneTop > top)
+                {
+                    top = glyph.PlaneTop;
+                }
+
+                anyVisible = true;
+            }
+
+            float mid = anyVisible ? (bottom + top) * 0.5f : 0f;
+            float3 right = math.mul(rotation, new float3(1f, 0f, 0f));
+            float3 up = math.mul(rotation, new float3(0f, 1f, 0f));
+            float3 origin = anchor - right * (width * textSize * 0.5f) - up * (mid * textSize);
+            DrawTextCore(origin, rotation, textSize, text, color, duration);
+        }
+
+        private static float FacingTextSize(Camera camera, float3 anchor)
+        {
+            const float pixels = 16f;
+            int height = camera.pixelHeight;
+            if (height <= 0)
+            {
+                return 0f;
+            }
+
+            if (camera.orthographic)
+            {
+                return pixels * (camera.orthographicSize * 2f) / height;
+            }
+
+            float distance = math.length((float3)camera.transform.position - anchor);
+            return pixels * (2f * distance * math.tan(math.radians(camera.fieldOfView * 0.5f))) / height;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

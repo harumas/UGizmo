@@ -26,6 +26,7 @@ namespace UGizmo.Editor
         private static string AtlasDirectory => Path.Combine(Path.GetTempPath(), "ugizmo-msdf");
         private static string AtlasPngPath => Path.Combine(AtlasDirectory, "atlas.png");
         private static string AtlasJsonPath => Path.Combine(AtlasDirectory, "atlas.json");
+        private static string CharsetPath => Path.Combine(AtlasDirectory, "charset.txt");
 
         [MenuItem("UGizmo/Generate Text Atlas")]
         public static void Generate()
@@ -59,11 +60,12 @@ namespace UGizmo.Editor
         private static void RunTool()
         {
             Directory.CreateDirectory(AtlasDirectory);
+            File.WriteAllText(CharsetPath, "[0x20, 0x7E]\n0x25A1\n");
 
             var startInfo = new ProcessStartInfo
             {
                 FileName = ToolPath,
-                Arguments = "-font \"" + FontPath + "\" -type msdf -format png -imageout \"" + AtlasPngPath
+                Arguments = "-font \"" + FontPath + "\" -charset \"" + CharsetPath + "\" -type msdf -format png -imageout \"" + AtlasPngPath
                             + "\" -json \"" + AtlasJsonPath + "\" -size 32 -pxrange 4 -potr -yorigin bottom",
                 WorkingDirectory = Path.GetDirectoryName(ToolPath),
                 UseShellExecute = false,
@@ -86,6 +88,20 @@ namespace UGizmo.Editor
             float lineHeight = ReadFloat(json, "lineHeight");
             int width = (int)ReadFloat(json, "width");
             int height = (int)ReadFloat(json, "height");
+            string missing = "new GlyphInfo(0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, false, false)";
+            int prescan = 0;
+            while ((prescan = json.IndexOf("\"unicode\":", prescan, StringComparison.Ordinal)) >= 0)
+            {
+                int next = json.IndexOf("\"unicode\":", prescan + 10, StringComparison.Ordinal);
+                int end = next < 0 ? json.IndexOf("],\"kerning\"", prescan, StringComparison.Ordinal) : next;
+                string chunk = json.Substring(prescan, end - prescan);
+                if ((int)ReadFloat(chunk, "unicode") == 0x25A1)
+                {
+                    missing = GlyphLiteral(chunk, width, height);
+                }
+
+                prescan = end;
+            }
 
             var builder = new StringBuilder();
             builder.AppendLine("namespace UGizmo.Internal.Extension");
@@ -121,7 +137,7 @@ namespace UGizmo.Editor
             builder.AppendLine("    }");
             builder.AppendLine();
             builder.AppendLine("    /// <summary>");
-            builder.AppendLine("    /// Baked MSDF metrics for printable ASCII. Generated from the font atlas.");
+            builder.AppendLine("    /// Baked MSDF metrics for printable ASCII, plus U+25A1 for unsupported characters.");
             builder.AppendLine("    /// </summary>");
             builder.AppendLine("    internal static class TextGlyphTable");
             builder.AppendLine("    {");
@@ -129,6 +145,23 @@ namespace UGizmo.Editor
             builder.AppendLine("        internal const float LineHeight = " + Literal(lineHeight) + ";");
             builder.AppendLine("        internal const int AtlasWidth = " + width + ";");
             builder.AppendLine("        internal const int AtlasHeight = " + height + ";");
+            builder.AppendLine();
+            builder.AppendLine("        internal const char MissingCharacter = '\\u25A1';");
+            builder.AppendLine("        internal static readonly GlyphInfo MissingGlyph = " + missing + ";");
+            builder.AppendLine();
+            builder.AppendLine("        internal static GlyphInfo GetGlyph(char character)");
+            builder.AppendLine("        {");
+            builder.AppendLine("            if (character < Glyphs.Length)");
+            builder.AppendLine("            {");
+            builder.AppendLine("                GlyphInfo glyph = Glyphs[character];");
+            builder.AppendLine("                if (glyph.Present)");
+            builder.AppendLine("                {");
+            builder.AppendLine("                    return glyph;");
+            builder.AppendLine("                }");
+            builder.AppendLine("            }");
+            builder.AppendLine();
+            builder.AppendLine("            return MissingGlyph;");
+            builder.AppendLine("        }");
             builder.AppendLine();
             builder.AppendLine("        internal static readonly GlyphInfo[] Glyphs = CreateGlyphs();");
             builder.AppendLine();
@@ -145,30 +178,7 @@ namespace UGizmo.Editor
                 int unicode = (int)ReadFloat(chunk, "unicode");
                 if (unicode <= 127)
                 {
-                    float advance = ReadFloat(chunk, "advance");
-                    bool visible = chunk.Contains("\"planeBounds\"");
-                    if (visible)
-                    {
-                        float planeLeft = ReadFloat(chunk, "left");
-                        float planeBottom = ReadFloat(chunk, "bottom");
-                        float planeRight = ReadFloat(chunk, "right");
-                        float planeTop = ReadFloat(chunk, "top");
-                        int atlas = chunk.IndexOf("\"atlasBounds\"", StringComparison.Ordinal);
-                        string atlasChunk = chunk.Substring(atlas);
-                        float u0 = ReadFloat(atlasChunk, "left") / width;
-                        float v0 = ReadFloat(atlasChunk, "bottom") / height;
-                        float u1 = ReadFloat(atlasChunk, "right") / width;
-                        float v1 = ReadFloat(atlasChunk, "top") / height;
-                        builder.AppendLine("            glyphs[" + unicode + "] = new GlyphInfo("
-                                           + Literal(advance) + ", " + Literal(planeLeft) + ", " + Literal(planeBottom) + ", "
-                                           + Literal(planeRight) + ", " + Literal(planeTop) + ", " + Literal(u0) + ", "
-                                           + Literal(v0) + ", " + Literal(u1) + ", " + Literal(v1) + ", true, true);");
-                    }
-                    else
-                    {
-                        builder.AppendLine("            glyphs[" + unicode + "] = new GlyphInfo("
-                                           + Literal(advance) + ", 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, true, false);");
-                    }
+                    builder.AppendLine("            glyphs[" + unicode + "] = " + GlyphLiteral(chunk, width, height) + ";");
                 }
 
                 search = end;
@@ -245,6 +255,29 @@ namespace UGizmo.Editor
             EditorUtility.SetDirty(material);
             AssetDatabase.SaveAssets();
             AssetDatabase.ImportAsset(MaterialPath);
+        }
+
+        private static string GlyphLiteral(string chunk, int width, int height)
+        {
+            float advance = ReadFloat(chunk, "advance");
+            if (!chunk.Contains("\"planeBounds\""))
+            {
+                return "new GlyphInfo(" + Literal(advance) + ", 0f, 0f, 0f, 0f, 0f, 0f, 0f, 0f, true, false)";
+            }
+
+            float planeLeft = ReadFloat(chunk, "left");
+            float planeBottom = ReadFloat(chunk, "bottom");
+            float planeRight = ReadFloat(chunk, "right");
+            float planeTop = ReadFloat(chunk, "top");
+            int atlas = chunk.IndexOf("\"atlasBounds\"", StringComparison.Ordinal);
+            string atlasChunk = chunk.Substring(atlas);
+            float u0 = ReadFloat(atlasChunk, "left") / width;
+            float v0 = ReadFloat(atlasChunk, "bottom") / height;
+            float u1 = ReadFloat(atlasChunk, "right") / width;
+            float v1 = ReadFloat(atlasChunk, "top") / height;
+            return "new GlyphInfo(" + Literal(advance) + ", " + Literal(planeLeft) + ", " + Literal(planeBottom) + ", "
+                   + Literal(planeRight) + ", " + Literal(planeTop) + ", " + Literal(u0) + ", "
+                   + Literal(v0) + ", " + Literal(u1) + ", " + Literal(v1) + ", true, true)";
         }
 
         private static float ReadFloat(string json, string name)
