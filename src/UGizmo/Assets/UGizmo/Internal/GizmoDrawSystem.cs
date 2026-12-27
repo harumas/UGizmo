@@ -121,6 +121,14 @@ namespace UGizmo.Internal
 
         public void ClearScheduler()
         {
+            // The schedulers below wipe the shared buffer, so handles into it must go at the same
+            // time. Draw does not drop them for a drawer that uploaded nothing this frame, which
+            // leaves gizmos queued between two cameras pointing at data that no longer exists.
+            foreach (IGizmoDrawer drawer in drawers.AsSpan())
+            {
+                drawer.ClearHandles();
+            }
+
             foreach (IGizmoJobScheduler scheduler in jobSchedulers.AsSpan())
             {
                 scheduler.Clear();

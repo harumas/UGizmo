@@ -20,6 +20,12 @@ namespace UGizmo.Internal
         /// Drops instances queued for this frame without uploading them.
         /// </summary>
         void ClearDrawBuffer();
+
+        /// <summary>
+        /// Drops the handles into the shared buffer but keeps the uploaded instance count, which
+        /// the remaining cameras of this frame still draw with.
+        /// </summary>
+        void ClearHandles();
     }
 
     [BurstCompile]
@@ -123,6 +129,11 @@ namespace UGizmo.Internal
         public void ClearDrawBuffer()
         {
             bufferCount = 0;
+            drawBuffer.Clear();
+        }
+
+        public void ClearHandles()
+        {
             drawBuffer.Clear();
         }
 
