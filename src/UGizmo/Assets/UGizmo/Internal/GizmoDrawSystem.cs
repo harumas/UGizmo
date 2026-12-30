@@ -45,6 +45,15 @@ namespace UGizmo.Internal
 
         public void ExecuteCreateJob()
         {
+            if (!UGizmos.enabled)
+            {
+                // Draw is what normally resets the per-drawer counts, and it does not run while
+                // disabled. ClearScheduler still wipes the shared buffer those handles index, so
+                // leaving the counts live makes the next enabled frame read off the end of it.
+                ClearDrawBuffers();
+                return;
+            }
+
             //Run Continuous Gizmo
             foreach (var drawer in drawers.AsSpan())
             {
@@ -54,8 +63,6 @@ namespace UGizmo.Internal
             ExecutePrepareGizmoJob();
             ExecuteGizmoJob();
 
-            if (!UGizmos.enabled) return;
-
             foreach (var drawer in drawers.AsSpan())
             {
                 drawer.UploadGpuData();
@@ -64,7 +71,13 @@ namespace UGizmo.Internal
 
         public void SetCommandBuffer(CommandBuffer commandBuffer)
         {
-            if (!UGizmos.enabled) return;
+            if (!UGizmos.enabled)
+            {
+                // The flag can flip after UploadGpuData. Draw would have reset the counts.
+                ClearDrawBuffers();
+                return;
+            }
+
             foreach (var drawer in drawers.AsSpan())
             {
                 drawer.Draw(commandBuffer);
@@ -73,7 +86,12 @@ namespace UGizmo.Internal
 
         public void DrawWithCamera(Camera camera)
         {
-            if (!UGizmos.enabled) return;
+            if (!UGizmos.enabled)
+            {
+                ClearDrawBuffers();
+                return;
+            }
+
             foreach (IGizmoDrawer drawer in drawers.AsSpan())
             {
                 drawer.DrawWithCamera(camera);
@@ -90,6 +108,14 @@ namespace UGizmo.Internal
             foreach (IPreparingJobScheduler scheduler in preparingJobSchedulers.AsSpan())
             {
                 scheduler.ClearContinuousGizmo();
+            }
+        }
+
+        private void ClearDrawBuffers()
+        {
+            foreach (IGizmoDrawer drawer in drawers.AsSpan())
+            {
+                drawer.ClearDrawBuffer();
             }
         }
 

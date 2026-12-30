@@ -19,6 +19,132 @@ namespace UGizmo
             Gizmo<Plane, PrimitiveData>.AddData(data, duration);
         }
 
+        private static void DrawTextCore(float3 position, quaternion rotation, float size, string text, Color color, float duration)
+        {
+            if (string.IsNullOrEmpty(text) || size <= 0f)
+            {
+                return;
+            }
+
+            float3 right = math.mul(rotation, new float3(1f, 0f, 0f));
+            float3 up = math.mul(rotation, new float3(0f, 1f, 0f));
+            float3 lineOrigin = position;
+            float3 pen = position;
+            float lineHeight = TextGlyphTable.LineHeight * size;
+
+            for (int i = 0; i < text.Length; i++)
+            {
+                char character = text[i];
+                if (character == '\n')
+                {
+                    lineOrigin -= up * lineHeight;
+                    pen = lineOrigin;
+                    continue;
+                }
+
+                if (character == '\r')
+                {
+                    continue;
+                }
+
+                GlyphInfo glyph = TextGlyphTable.GetGlyph(character);
+                if (!glyph.Present)
+                {
+                    continue;
+                }
+
+                if (glyph.Visible)
+                {
+                    float left = glyph.PlaneLeft * size;
+                    float rightEdge = glyph.PlaneRight * size;
+                    float bottom = glyph.PlaneBottom * size;
+                    float top = glyph.PlaneTop * size;
+                    float3 center = pen + right * ((left + rightEdge) * 0.5f) + up * ((bottom + top) * 0.5f);
+                    var data = new TextGlyphData(
+                        center,
+                        right * (rightEdge - left),
+                        up * (top - bottom),
+                        TextGlyphData.PackUv(glyph.UvMinX, glyph.UvMinY),
+                        TextGlyphData.PackUv(glyph.UvMaxX, glyph.UvMaxY),
+                        color);
+                    Gizmo<Text, TextGlyphData>.AddData(data, duration);
+                }
+
+                pen += right * (glyph.Advance * size);
+            }
+        }
+
+        private static void DrawCameraFacingText(Camera camera, float3 anchor, string text, Color color, float duration)
+        {
+            float textSize = FacingTextSize(camera, anchor);
+            if (textSize <= 0f)
+            {
+                return;
+            }
+
+            quaternion rotation = quaternion.LookRotationSafe(camera.transform.forward, camera.transform.up);
+            float width = 0f;
+            float bottom = 0f;
+            float top = 0f;
+            bool anyVisible = false;
+            for (int i = 0; i < text.Length; i++)
+            {
+                char character = text[i];
+                if (character == '\n' || character == '\r')
+                {
+                    continue;
+                }
+
+                GlyphInfo glyph = TextGlyphTable.GetGlyph(character);
+                if (!glyph.Present)
+                {
+                    continue;
+                }
+
+                width += glyph.Advance;
+                if (!glyph.Visible)
+                {
+                    continue;
+                }
+
+                if (!anyVisible || glyph.PlaneBottom < bottom)
+                {
+                    bottom = glyph.PlaneBottom;
+                }
+
+                if (!anyVisible || glyph.PlaneTop > top)
+                {
+                    top = glyph.PlaneTop;
+                }
+
+                anyVisible = true;
+            }
+
+            float mid = anyVisible ? (bottom + top) * 0.5f : 0f;
+            float3 right = math.mul(rotation, new float3(1f, 0f, 0f));
+            float3 up = math.mul(rotation, new float3(0f, 1f, 0f));
+            float3 origin = anchor - right * (width * textSize * 0.5f) - up * (mid * textSize);
+            DrawTextCore(origin, rotation, textSize, text, color, duration);
+        }
+
+        private static float FacingTextSize(Camera camera, float3 anchor)
+        {
+            const float pixels = 16f;
+            int height = camera.pixelHeight;
+            if (height <= 0)
+            {
+                return 0f;
+            }
+
+            if (camera.orthographic)
+            {
+                return pixels * (camera.orthographicSize * 2f) / height;
+            }
+
+            float distance = math.length((float3)camera.transform.position - anchor);
+            return pixels * (2f * distance * math.tan(math.radians(camera.fieldOfView * 0.5f))) / height;
+        }
+
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void DrawWirePlaneCore(float3 position, quaternion rotation, float2 size, Color color, float duration)
         {

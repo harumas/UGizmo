@@ -67,8 +67,19 @@ namespace UGizmo.Internal.Utility
         {
             depthTestEnabled = depthTest;
 
-            foreach (Material material in MaterialInstances.Values)
+            // Runtime material instances are destroyed when a scene unloads, but this
+            // static cache survives. SetFloat on a destroyed material throws, and a
+            // drawer that has not drawn since the switch has not rebuilt its entry yet.
+            var keys = new List<string>(MaterialInstances.Keys);
+            foreach (string key in keys)
             {
+                Material material = MaterialInstances[key];
+                if (material == null)
+                {
+                    MaterialInstances.Remove(key);
+                    continue;
+                }
+
                 ApplyDepthTest(material, depthTest);
             }
         }
@@ -101,7 +112,10 @@ namespace UGizmo.Internal.Utility
         {
             foreach (Material material in MaterialInstances.Values)
             {
-                UnityEngine.Object.DestroyImmediate(material);
+                if (material != null)
+                {
+                    UnityEngine.Object.DestroyImmediate(material);
+                }
             }
 
             MaterialInstances.Clear();
