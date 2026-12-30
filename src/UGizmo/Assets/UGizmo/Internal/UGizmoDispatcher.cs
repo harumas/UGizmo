@@ -167,6 +167,13 @@ namespace UGizmo.Internal
 
             using (new ProfilingScope(commandBuffer, profilingSampler))
             {
+                if (usingHDRP && IsMainGameViewCamera(camera))
+                {
+                    // HDRP draws the screen space overlay UI after the last camera, which leaves the
+                    // viewport covering the whole screen instead of that camera's own rect.
+                    commandBuffer.SetViewport(camera.pixelRect);
+                }
+
                 drawSystem.SetCommandBuffer(commandBuffer);
             }
 
@@ -175,6 +182,15 @@ namespace UGizmo.Internal
 
             EndFrame();
             commandBuffer.Clear();
+        }
+
+        /// <summary>
+        /// True for cameras that render straight to the screen. XR is excluded because the viewport
+        /// of each eye comes from the XR display rather than from Camera.pixelRect.
+        /// </summary>
+        private static bool IsMainGameViewCamera(Camera camera)
+        {
+            return camera.cameraType == CameraType.Game && camera.targetTexture == null && !camera.stereoEnabled;
         }
 #endif
 
